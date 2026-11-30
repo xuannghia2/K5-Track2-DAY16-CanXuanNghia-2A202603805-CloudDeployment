@@ -1,5 +1,8 @@
 import asyncio
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
+import re
+import unicodedata
 import logging
 import os
 from time import monotonic
@@ -30,6 +33,29 @@ def lookup_lab_topic(topic: str) -> str:
     return TOPICS.get(topic.strip().lower(), "Available topics: aws, gcp, secret.")
 
 
+VIETNAM_TZ = timezone(timedelta(hours=7), name="Asia/Ho_Chi_Minh")
+
+
+@tool
+def get_current_vietnam_time() -> str:
+    """Read the actual current date and time in Vietnam (UTC+7) from the system clock."""
+    now = datetime.now(timezone.utc).astimezone(VIETNAM_TZ)
+    return now.strftime("Hiện tại là %H:%M:%S (giờ Việt Nam, UTC+7), ngày %d/%m/%Y.")
+
+
+def is_current_time_question(message: str) -> bool:
+    normalized = "".join(
+        char for char in unicodedata.normalize("NFD", message.casefold())
+        if unicodedata.category(char) != "Mn"
+    ).replace("đ", "d")
+    normalized = " ".join(re.sub(r"[^\w\s]", " ", normalized).split())
+    return re.fullmatch(
+        r"(?:(?:bay gio|hien tai|luc nay) (?:la )?may gio(?: roi)?|"
+        r"may gio(?: roi)?|hom nay (?:la )?ngay (?:may|bao nhieu))"
+        r"(?: (?:o |tai |gio )?(?:viet nam|vn))?", normalized
+    ) is not None
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = load_settings()
@@ -38,11 +64,13 @@ async def lifespan(app: FastAPI):
     model = build_model(app.state.provider, app.state.model, api_key(settings, app.state.provider))
     app.state.agent = create_agent(
         model=model,
-        tools=[lookup_lab_topic],
+        tools=[lookup_lab_topic, get_current_vietnam_time],
         system_prompt=(
             "You are the Day 16 cloud deployment teaching assistant. "
             "When asked about the Day 16 lab on AWS or Google Cloud, or about its "
             "handling of secrets, use lookup_lab_topic before answering. "
+            "For questions about the current time or date, use get_current_vietnam_time. "
+            "Never guess the current time or date. This clock tool reports Vietnam time (UTC+7). "
             "Answer briefly in the language of the user's question."
         ),
     )
@@ -92,12 +120,17 @@ async def chat(payload: ChatRequest, request: Request):
     started = monotonic()
 
     try:
-        async with asyncio.timeout(40):
-            result = await state.agent.ainvoke(
-                {"messages": [{"role": "user", "content": payload.message}]},
-                config={"recursion_limit": 8},
-            )
-        reply = result["messages"][-1].text.strip()
+        if is_current_time_question(payload.message):
+            reply = get_current_vietnam_time.invoke({})
+            tool_calls = 1
+        else:
+            async with asyncio.timeout(40):
+                result = await state.agent.ainvoke(
+                    {"messages": [{"role": "user", "content": payload.message}]},
+                    config={"recursion_limit": 8},
+                )
+            reply = result["messages"][-1].text.strip()
+            tool_calls = sum(message.type == "tool" for message in result["messages"])
         if not reply:
             raise ValueError("Empty agent response")
     except Exception as error:
@@ -107,7 +140,6 @@ async def chat(payload: ChatRequest, request: Request):
             detail={"message": "Chat provider unavailable", "request_id": request_id},
         ) from None
 
-    tool_calls = sum(message.type == "tool" for message in result["messages"])
     logger.info(
         "chat_ok request_id=%s version=%s latency_ms=%.0f tool_calls=%d",
         request_id,

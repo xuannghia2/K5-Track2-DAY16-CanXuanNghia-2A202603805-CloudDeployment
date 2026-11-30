@@ -1,5 +1,6 @@
 """Local API contract checks. The LLM is mocked; these are not cloud evidence."""
 import sys
+from datetime import datetime, timezone
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -69,6 +70,39 @@ class LocalApiTests(unittest.TestCase):
         self.agent.ainvoke.return_value = {'messages': [SimpleNamespace(type='ai', text=' ')]}
         with self.assertLogs('uvicorn.error', level='WARNING'):
             self.assertEqual(self.client.post('/chat', json={'message': 'hello'}).status_code, 502)
+
+
+    def test_clock_uses_vietnam_timezone_and_rolls_date_without_llm(self):
+        with patch.object(main, 'datetime', wraps=datetime) as clock:
+            clock.now.return_value = datetime(2026, 11, 30, 20, 5, 6, tzinfo=timezone.utc)
+            with self.assertLogs('uvicorn.error', level='INFO') as logs:
+                response = self.client.post('/chat', json={'message': 'Bây giờ là mấy giờ ở Việt Nam?'})
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertIn('03:05:06', body['reply'])
+        self.assertIn('01/12/2026', body['reply'])
+        self.assertIn('UTC+7', body['reply'])
+        self.assertIn('request_id=' + body['request_id'], '\n'.join(logs.output))
+        self.assertIn('tool_calls=1', '\n'.join(logs.output))
+        self.agent.ainvoke.assert_not_called()
+
+    def test_clock_reads_fresh_time_each_request(self):
+        with patch.object(main, 'datetime', wraps=datetime) as clock:
+            clock.now.side_effect = [
+                datetime(2026, 11, 30, 10, 0, 1, tzinfo=timezone.utc),
+                datetime(2026, 11, 30, 10, 1, 2, tzinfo=timezone.utc),
+            ]
+            first = self.client.post('/chat', json={'message': 'mấy giờ rồi'}).json()
+            second = self.client.post('/chat', json={'message': 'mấy giờ rồi'}).json()
+        self.assertIn('17:00:01', first['reply'])
+        self.assertIn('17:01:02', second['reply'])
+        self.agent.ainvoke.assert_not_called()
+
+    def test_time_related_advice_still_uses_llm(self):
+        self.agent.ainvoke.return_value = {'messages': [SimpleNamespace(type='ai', text='General scheduling advice')]}
+        response = self.client.post('/chat', json={'message': 'Tôi nên deploy lúc mấy giờ?'})
+        self.assertEqual(response.json()['reply'], 'General scheduling advice')
+        self.agent.ainvoke.assert_awaited_once()
 
 
 if __name__ == '__main__':
