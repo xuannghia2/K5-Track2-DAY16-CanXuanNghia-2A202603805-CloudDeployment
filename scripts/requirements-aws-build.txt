@@ -1,0 +1,2 @@
+# Optional dependency for AWS_BUILD_MODE=codebuild
+boto3==1.44.15

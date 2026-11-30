@@ -84,9 +84,13 @@ image_digest() {
   current=$(aw ecr list-images --repository-name "$name" --filter tagStatus=TAGGED \
     --query "imageIds[?imageTag=='$release'].imageDigest | [0]" --output text) || return
   if [[ $current == None ]]; then
-    aw ecr get-login-password | docker login --username AWS --password-stdin "$registry" >&2 || return
-    docker buildx build --platform linux/amd64 --provenance=false --push \
-      --tag "$repository:$release" "$root/app" >&2 || return
+    if [[ ${AWS_BUILD_MODE:-local} == codebuild ]]; then
+      python3 "$root/scripts/aws_remote_build.py" "$repository" "$release" >&2 || return
+    else
+      aw ecr get-login-password | docker login --username AWS --password-stdin "$registry" >&2 || return
+      docker buildx build --platform linux/amd64 --provenance=false --push \
+        --tag "$repository:$release" "$root/app" >&2 || return
+    fi
     current=$(aw ecr describe-images --repository-name "$name" --image-ids "imageTag=$release" \
       --query 'imageDetails[0].imageDigest' --output text) || return
   fi
@@ -241,7 +245,13 @@ case "$action" in
   endpoint) endpoint ;;
   verify)
     url=$(endpoint)
-    DAY16_SERVICE_URL="$url" python3 "$root/app/smoke.py"
+    if [[ ${AWS_VERIFY_MODE:-local} == codebuild ]]; then
+      group=$(aw cloudformation describe-stack-resource --stack-name "$name" --logical-resource-id ChatbotSecurityGroup --query 'StackResourceDetail.PhysicalResourceId' --output text)
+      repository=$(stack_output RepositoryUri)
+      python3 "$root/scripts/aws_remote_build.py" "$repository" "$release" --verify "$url" "$group"
+    else
+      DAY16_SERVICE_URL="$url" python3 "$root/app/smoke.py"
+    fi
     ;;
   logs) aw logs tail "/ecs/$name" --since 30m ;;
   destroy)

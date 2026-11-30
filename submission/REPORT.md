@@ -1,82 +1,122 @@
 # Báo cáo Day 16 · Triển khai chatbot trên AWS
 
-> BẢN NHÁP CHƯA ĐỦ ĐIỀU KIỆN NỘP. Chưa triển khai cloud, chưa có kết quả API, log cloud hoặc bằng chứng cleanup. Các mục chờ bên dưới không phải bằng chứng thực thi.
-
 ## Lượt chạy
 
 | Trường | Giá trị |
 | --- | --- |
-| Ngày chuẩn bị | 30/11/2026, múi giờ Asia/Saigon |
-| Cloud và cách triển khai | Chọn AWS CLI, CloudFormation và ECS Fargate |
-| Tên lab | Chờ mã riêng do lớp cấp; chưa đặt LAB_NAME |
-| Region | Dự kiến us-east-1; cần đối chiếu sandbox |
-| Release | Dự kiến v1 |
-| Provider và model | Chưa cấu hình |
-| Image digest | Chưa có |
-| Mã nguồn tham chiếu | VinUni-AI20k/Day16-Track2-Assignment |
-| Commit đã tải | 62f4033247dff44cbc3883a34be0911797958f4d |
+| Repo cá nhân | https://github.com/xuannghia2/Day16-Track2-Assignment |
+| Ngày thực hiện | 30/11/2026, giờ Việt Nam (UTC+7) |
+| Cloud và cách triển khai | AWS CLI + CloudFormation, ECS Fargate |
+| Tên lab | `day16-nghiacx-cli` |
+| Region | `ap-southeast-2` (Sydney) |
+| Release | `v1` |
+| Provider / model | `gemini` / `gemini-3.1-flash-lite` |
+| Image digest | `sha256:06e35a215aceec5da09ceeca17d6c77730b6001c8cb1ebbea71f05ec5591ea4f` |
+| Môi trường build và kiểm chứng | AWS CodeBuild tạm thời; máy cá nhân chạy Git Bash, Python 3.12.16, AWS CLI 2.42.7 |
+| Trạng thái | CP0–CP4 hoàn tất; tài nguyên cloud đã thu hồi |
 
-## Deploy và kiểm chứng API
+## CP0 · Chuẩn bị
 
-Chưa chạy deploy vì chưa có phiên AWS sandbox và khóa LLM, AWS CLI và Docker chưa có trong môi trường được kiểm tra.
+Đã fork repo, cài dependency đúng app/uv.lock, đăng nhập AWS bằng credential tạm thời qua profile `day16-lab`, xác minh account của project và cấu hình Gemini trong `.env` được gitignore. Danh tính triển khai là phiên assumed-role `AccountFullAccessRole`; không dùng access key dài hạn trong repo. Console xác nhận Free plan và 100 USD credit ở thời điểm kiểm tra trước triển khai.
 
-Sau khi hoàn tất CP0, chạy từ thư mục gốc repo trong Bash:
+Máy Windows chưa có Docker/WSL. Vì vậy, bổ sung `AWS_BUILD_MODE=codebuild` để build cùng Dockerfile bằng Docker Buildx trên CodeBuild, vẫn triển khai dịch vụ bằng nhánh AWS CLI/CloudFormation của lab. Source gửi cho build chỉ gồm các file ứng dụng được chỉ định, không gồm `.env`, API key hoặc state. Hạ tầng chính vẫn theo `aws/infra.yaml`.
+
+## CP1 · Deploy image lên cloud
+
+Lệnh chạy trong cùng checkout, profile, Region và LAB_NAME:
 
 ```bash
+export AWS_PROFILE=day16-lab
+export AWS_REGION=ap-southeast-2
+export LAB_NAME=day16-nghiacx-cli
+export AWS_BUILD_MODE=codebuild
 ./aws/lab.sh deploy v1
-./aws/lab.sh verify
-./aws/lab.sh logs
 ```
 
-Chờ bổ sung dòng xác nhận deploy với image digest và dòng DAY16_SMOKE có status, version, provider, model, reply, request_id của cùng lượt chạy thật.
+Đã tạo ECR repository, push image Linux amd64 và triển khai ECS Fargate task bằng image digest. Kết quả thực thi:
 
-## Đối chiếu log
+```text
+Successfully created/updated stack - day16-nghiacx-cli
+Deployed v1 (sha256:06e35a215aceec5da09ceeca17d6c77730b6001c8cb1ebbea71f05ec5591ea4f). Run aws/lab.sh endpoint to get the task URL.
+```
 
-Chưa có log CloudWatch. Chờ bổ sung dòng chat_ok có request_id và release khớp kết quả verify, kèm latency_ms và tool_calls.
+ECS ghi nhận 1 task chạy, 0 task pending. Container khởi động với `version=v1 provider=gemini model=gemini-3.1-flash-lite`; health check của container trả HTTP 200.
+
+## CP2 · Gọi API cloud
+
+Mạng máy cá nhân timeout khi truy cập cổng 8080, dù IPv4 đã khớp rule /32. Để kiểm chứng độc lập, dùng `AWS_VERIFY_MODE=codebuild`: chạy chính `app/smoke.py` từ một máy CodeBuild tạm thời trên AWS. Chỉ mở thêm TCP 8080 từ IPv4 /32 của máy kiểm chứng, sau đó thu hồi rule. Máy kiểm chứng không nhận API key Gemini.
+
+```bash
+export AWS_VERIFY_MODE=codebuild
+./aws/lab.sh verify
+```
+
+Kết quả thật từ dịch vụ ECS Fargate, không phải demo local:
+
+```text
+DAY16_SMOKE {"status": "ok", "version": "v1", "model": "gemini-3.1-flash-lite", "provider": "gemini", "request_id": "419fe23a25964c23bc4b6160f9856816", "reply": "Theo ghi chú Day 16, các bước triển khai chatbot trên cloud (tùy thuộc vào nền tảng bạn chọn) như sau:\n\n**Trên AWS:**\n1. **ECR:** Lưu trữ Docker image của chatbot.\n2. **ECS (với Fargate):** Lập lịch và chạy container chatbot.\n3. **CloudWatch:** Thu thập và lưu trữ log của hệ thống.\n\n**Trên Google Cloud (GCP):**\n1. **Artifact Registry:** Lưu trữ Docker image.\n2. **Cloud Run:** Triển khai và vận hành container.\n3. **Cloud Logging:** Thu thập log hoạt động.\n\n*Lưu ý:* Đối với việc quản lý các thông tin nhạy cảm (secrets), bạn nên sử dụng các dịch vụ chuyên dụng như **AWS Secrets Manager** hoặc **GCP Secret Manager** để bảo mật thay vì hard-code trực tiếp vào mã nguồn."}
+```
+
+CloudWatch ghi nhận `GET /healthz`, `GET /version` và `POST /chat` đều trả HTTP 200 cho lượt kiểm chứng này. Model Gemini thực sự xử lý câu hỏi và sử dụng tool của chatbot.
+
+## CP3 · Đối chiếu CloudWatch log
+
+Đã chạy `./aws/lab.sh logs` trước khi dọn. Dòng `chat_ok` của cùng request:
+
+```text
+2026-11-30T10:20:07.732000+00:00 ecs/chatbot/a9fb132df6694b2f9f4759d143821697 INFO:     chat_ok request_id=419fe23a25964c23bc4b6160f9856816 version=v1 latency_ms=3903 tool_calls=2
+```
+
+| Trường đối chiếu | Giá trị |
+| --- | --- |
+| request_id trong response và log | `419fe23a25964c23bc4b6160f9856816` |
+| release | `v1` |
+| latency_ms | `3903` |
+| tool_calls | `2` |
+
+Dòng log có timestamp UTC 10:20:07 ngày 30/11/2026, tương ứng 17:20:07 giờ Việt Nam. Log lấy từ task ECS của lượt triển khai đang kiểm chứng; các dòng từ lượt thử trước không được dùng để chứng minh request này.
 
 ## Danh tính, đường request và secret
 
-Phần này mô tả thiết kế trong aws/README.md và aws/infra.yaml, chưa xác minh trên tài nguyên đã triển khai.
+- **Danh tính deploy:** AWS CLI profile `day16-lab`, phiên assumed-role `AccountFullAccessRole`, tạo/cập nhật CloudFormation, ECR và tài nguyên lab. Đây là quyền của người triển khai, không phải quyền của mã chatbot.
+- **Danh tính runtime:** CloudFormation tạo ECS task execution role (`TaskExecutionRole`) để kéo image từ đúng ECR repo, ghi log vào log group của lab và đọc đúng SSM parameter chứa key. Mã chatbot không cần ECS task role vì chỉ gọi provider LLM qua HTTPS.
+- **Đường request:** máy kiểm chứng CodeBuild → public IPv4 của ECS Fargate task, HTTP cổng 8080 → FastAPI `/healthz`, `/version`, `/chat` → Gemini qua HTTPS → phản hồi có `request_id`. ECS gửi stdout/stderr tới CloudWatch qua driver `awslogs`.
+- **Mạng:** VPC có hai subnet, route qua Internet Gateway. Ingress giới hạn theo /32; rule của máy kiểm chứng có mô tả `day16-remote-test` và đã được thu hồi. Outbound của task cho phép HTTPS.
+- **Secret:** key nằm trong SSM Parameter Store dưới dạng `SecureString`, ECS inject `LLM_API_KEY` lúc khởi động. Key không được ghi vào image, log hay báo cáo. CodeBuild dùng role build riêng chỉ có quyền cần cho source/log/ECR; job kiểm chứng chỉ có thêm quyền ingress trên đúng security group của lab. Các role tạm này đã bị xóa.
 
-- Danh tính deploy: phiên AWS sandbox do lớp cấp, cần xác minh bằng aws sts get-caller-identity. Chưa xác định account hoặc role thực tế.
-- Danh tính runtime: ECS task execution role phục vụ kéo image ECR, ghi CloudWatch log và đọc secret. Theo thiết kế, mã chatbot không cần ECS task role.
-- Đường request: máy học viên gọi HTTP cổng 8080 tới public IPv4 của ECS Fargate task. Security group giới hạn nguồn vào theo STUDENT_CIDR /32; container gọi provider LLM qua HTTPS.
-- Secret: nhánh mặc định lưu khóa trong SSM Parameter Store dưới dạng SecureString. ECS inject LLM_API_KEY khi task khởi động. Không đưa khóa, token, .env hoặc state vào bản nộp.
+## CP4 · Dọn tài nguyên
 
-## Dọn tài nguyên
-
-Trong phiên làm việc này chưa chạy lệnh tạo tài nguyên cloud. Không có tài nguyên do phiên này tạo cần thu hồi; điều này không phải xác nhận cleanup của một lượt deploy và không xác minh tài nguyên tồn tại từ trước.
-
-Lệnh cần chạy sau khi đã lưu bằng chứng, kể cả khi deploy lỗi:
+Sau khi lưu kết quả API và dòng log khớp, chạy đúng nhánh CLI trong cùng checkout, account, Region và LAB_NAME:
 
 ```bash
 ./aws/lab.sh destroy
 ```
 
-Phải giữ nguyên checkout, .states/, LAB_NAME, account và Region cho đến khi lệnh hoàn tất. Chưa có dòng cleanup_ok lab=...; không đánh dấu CP4 đạt.
+Kết quả thực thi của lượt thành công:
 
-## Bước bị chặn và phần đã xác minh
+```text
+cleanup_ok lab=day16-nghiacx-cli
+```
 
-- Đã tải mã nguồn và đọc SETUP.md, GUIDE.md, CHECKLIST.md, RUBRIC.md, SUBMISSION.md, REPORT_TEMPLATE.md và aws/README.md.
-- Git Bash có tại D:/Git/bin/bash.exe. Python 3.11 có trong .lab-tools của workspace; container của ứng dụng dùng môi trường Python riêng theo Dockerfile.
-- Chưa tìm thấy aws, gcloud hoặc docker trong PATH; đường dẫn Docker Desktop mặc định được kiểm tra không tồn tại.
-- Không tìm thấy ~/.aws/config, ~/.aws/credentials hoặc thư mục cấu hình gcloud tại vị trí mặc định đã kiểm tra. Không có biến môi trường tên AWS/GOOGLE/GCLOUD/OPENAI/GEMINI/ANTHROPIC trong phiên được kiểm tra.
-- Chờ truy cập sandbox, mã LAB_NAME và cấu hình khóa LLM an toàn trước khi thực hiện CP0–CP4.
-- Đã kiểm tra trang nộp bài: hạn 12:00 ngày 02/12/2026 (giờ Việt Nam). Chưa bấm Bắt đầu và chưa tải báo cáo lên.
+Đối soát độc lập sau cleanup bằng AWS API:
 
-## Nguồn
+```text
+CLEANUP_AUDIT all_absent=True checks=24
+```
+
+Đã xác nhận không còn stack `day16-nghiacx-cli`, ECR repository/image của lab, SSM parameter theo prefix lab và log group `/ecs/day16-nghiacx-cli`. Ngoài việc dọn stack, đã kiểm tra không còn project CodeBuild, role tạm, bucket source và log group của cả 5 job build/kiểm chứng trong phiên làm bài. CloudWatch log và bằng chứng đã được lưu trên máy trước khi xóa tài nguyên. Không tạo Secrets Manager secret riêng nên không có bước xóa secret thủ công.
+
+## Lỗi đã xử lý và giới hạn
+
+- Model Gemini từng trả 503 khi quá tải ở kiểm tra local; lượt cloud được trích ở trên trả thành công.
+- Sửa adapter Git Bash trên Windows để không chuyển SSM parameter path thành đường dẫn ổ đĩa và để chuyển đường dẫn file template sang định dạng Windows.
+- Các lượt deploy thử lỗi đã được dọn; lượt thành công cuối có response, log và cleanup của cùng một lần chạy.
+- Có 11 kiểm thử local đạt (6 kiểm thử cleanup mô phỏng và 5 kiểm thử API dùng LLM giả lập). Các kiểm thử local là bổ sung; bằng chứng CP1–CP4 ở trên lấy từ AWS thật.
+- Phần L4 phát hành/quay lui `v1 → v2 → v1` là tự chọn, chưa thực hiện.
+- Dịch vụ cloud đã dọn đúng yêu cầu nên URL runtime không còn được giữ để truy cập sau lab. Giao diện Cloudroom và chế độ demo local vẫn có trong mã nguồn.
+
+## Tài liệu bài lab
 
 - https://github.com/VinUni-AI20k/Day16-Track2-Assignment
+- https://github.com/VinUni-AI20k/Day16-Track2-Assignment/blob/main/RUBRIC.md
 - https://github.com/VinUni-AI20k/Day16-Track2-Assignment/blob/main/SUBMISSION.md
-- https://github.com/VinUni-AI20k/Day16-Track2-Assignment/blob/main/aws/README.md
-
-## Công việc local đã hoàn thành
-
-- Fork: https://github.com/xuannghia2/Day16-Track2-Assignment
-- Checkout làm việc: D:/VinAI/Day16-Track2-Assignment.
-- Cài Python 3.12.16 và dependency đúng app/uv.lock bằng uv sync --locked --python 3.12; import ứng dụng thành công.
-- Chạy 11 kiểm thử: 6 cleanup tests của repo và 5 API tests bổ sung. Kết quả: OK. Xem evidence/local-tests.txt.
-- Kiểm thử API dùng LLM giả lập để kiểm tra health/version, đối chiếu request_id với log, số tool call, validation đầu vào, lỗi provider và câu trả lời rỗng.
-- Kiểm thử cleanup dùng CLI giả lập để xác minh bảo vệ state/owner và xử lý lỗi quyền. Đã sửa ghi file test bằng LF để chạy được trên Windows.
-- Các bài kiểm thử này không gọi LLM thật, không gọi AWS/GCP thật và không phải bằng chứng cloud cho CP1–CP4.
-- Hướng dẫn tiếp tục: RUNBOOK.md. Chưa có Docker/AWS CLI, sandbox hoặc khóa LLM; chưa tạo tài nguyên cloud trong phiên này.

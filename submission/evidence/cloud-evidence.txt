@@ -1,0 +1,9 @@
+Deployed v1 (sha256:06e35a215aceec5da09ceeca17d6c77730b6001c8cb1ebbea71f05ec5591ea4f). Run aws/lab.sh endpoint to get the task URL.
+
+DAY16_SMOKE {"status": "ok", "version": "v1", "model": "gemini-3.1-flash-lite", "provider": "gemini", "request_id": "419fe23a25964c23bc4b6160f9856816", "reply": "Theo ghi chú Day 16, các bước triển khai chatbot trên cloud (tùy thuộc vào nền tảng bạn chọn) như sau:\n\n**Trên AWS:**\n1. **ECR:** Lưu trữ Docker image của chatbot.\n2. **ECS (với Fargate):** Lập lịch và chạy container chatbot.\n3. **CloudWatch:** Thu thập và lưu trữ log của hệ thống.\n\n**Trên Google Cloud (GCP):**\n1. **Artifact Registry:** Lưu trữ Docker image.\n2. **Cloud Run:** Triển khai và vận hành container.\n3. **Cloud Logging:** Thu thập log hoạt động.\n\n*Lưu ý:* Đối với việc quản lý các thông tin nhạy cảm (secrets), bạn nên sử dụng các dịch vụ chuyên dụng như **AWS Secrets Manager** hoặc **GCP Secret Manager** để bảo mật thay vì hard-code trực tiếp vào mã nguồn."}
+
+2026-11-30T10:20:07.732000+00:00 ecs/chatbot/a9fb132df6694b2f9f4759d143821697 INFO:     chat_ok request_id=419fe23a25964c23bc4b6160f9856816 version=v1 latency_ms=3903 tool_calls=2
+
+cleanup_ok lab=day16-nghiacx-cli
+
+CLEANUP_AUDIT all_absent=True checks=24

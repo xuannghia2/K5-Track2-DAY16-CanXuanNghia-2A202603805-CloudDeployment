@@ -13,7 +13,7 @@ Repo cá nhân: https://github.com/xuannghia2/Day16-Track2-Assignment
 
 Cần phiên AWS sandbox có quyền theo INSTRUCTOR.md, mã LAB_NAME do lớp cấp, AWS CLI, Docker daemon với Buildx và khóa API LLM có quyền dùng model hỗ trợ tool calling. Chỉ cài công cụ không tạo ra tài khoản sandbox hay credit.
 
-Máy hiện có Git Bash nhưng chưa có AWS CLI, Docker và WSL. Có thể dùng một máy Linux của lớp đã có Docker và CLI; clone chính fork này vào máy đó. Chạy deploy/verify/logs/destroy trong cùng checkout, cùng phiên AWS, cùng Region và LAB_NAME. Không sao chép state hoặc credential lên GitHub.
+Máy đã có Git Bash, Python 3.12 và AWS CLI 2.42.7; chưa có Docker Desktop và WSL. Lượt cloud cuối dùng CodeBuild để build và kiểm chứng API, đã hoàn tất CP0–CP4; xem REPORT.md. Có thể dùng một máy Linux của lớp đã có Docker và CLI; clone chính fork này vào máy đó. Chạy deploy/verify/logs/destroy trong cùng checkout, cùng phiên AWS, cùng Region và LAB_NAME. Không sao chép state hoặc credential lên GitHub.
 
 ## Trình tự chạy trong Bash sau khi có sandbox
 
@@ -73,3 +73,12 @@ $env:PYTHONUTF8='1'
 ```
 
 .local-tools/python3 là shim Python riêng của máy, được gitignore. Trên Linux có python3 và Bash, chạy python3 -m unittest discover -s tests -v với dependency ứng dụng đã được cài.
+## Build image từ xa trên AWS (đã bổ sung)
+
+Nếu không có Docker Desktop, dùng AWS CodeBuild để build Dockerfile của lab bằng máy Linux từ xa. Cài dependency tùy chọn trong scripts/requirements-aws-build.txt, rồi đặt AWS_BUILD_MODE=codebuild và AWSCLI_BIN trỏ đến AWS CLI v2. Cần AWS_PROFILE đã đăng nhập. Gọi aws/lab.sh deploy v1 như nhánh CLI thông thường.
+
+scripts/aws_remote_build.py chỉ đóng gói các file ứng dụng được chỉ định; không gửi .env, key hoặc Terraform state lên build job. Role build chỉ được đọc source của job, ghi log của job và push image vào đúng ECR repository. Project CodeBuild, bucket source, inline policy, role và log group của build được dọn trong finally. Receipt và build log được giữ trong .evidence-private/ trên máy.
+
+Từ máy Windows đã chuẩn bị, scripts/run_cloud_lab.py chạy toàn bộ deploy → verify → logs → destroy, lưu bằng chứng riêng và chỉ báo thành công nếu có request_id khớp cùng cleanup_ok. Script này đang gắn với profile day16-lab, Region ap-southeast-2 và LAB_NAME day16-nghiacx-cli; đọc cấu hình trước khi dùng trên tài khoản khác. Các adapter Git Bash riêng của máy nằm ở .local-tools/ và không được commit.
+
+Đặt AWS_VERIFY_MODE=codebuild để chạy app/smoke.py từ máy kiểm chứng AWS thay vì mạng máy cá nhân. Job kiểm chứng chỉ nhận smoke.py và URL dịch vụ, không nhận API key. Một rule TCP 8080 cho IPv4 /32 của job được thêm với mô tả day16-remote-test; job và helper đều thu hồi rule sau kiểm tra. Role kiểm chứng chỉ có quyền ingress trên đúng security group của lab. Log gốc được lưu riêng trước khi tài nguyên job bị xóa.
