@@ -1,0 +1,26 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Day16: Run offline API demo",
+      "type": "process",
+      "command": "${workspaceFolder}/app/.venv/Scripts/python.exe",
+      "args": ["${workspaceFolder}/scripts/serve_local_demo.py"],
+      "options": {"cwd": "${workspaceFolder}"},
+      "problemMatcher": [],
+      "presentation": {"reveal": "always", "panel": "dedicated"}
+    },
+    {
+      "label": "Day16: Run local tests",
+      "type": "process",
+      "command": "${workspaceFolder}/app/.venv/Scripts/python.exe",
+      "args": ["-m", "unittest", "discover", "-s", "tests", "-v"],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {"PYTHONUTF8": "1", "PATH": "${workspaceFolder}/.local-tools;D:/Git/bin;${env:PATH}"}
+      },
+      "group": {"kind": "test", "isDefault": true},
+      "problemMatcher": []
+    }
+  ]
+}

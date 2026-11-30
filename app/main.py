@@ -4,7 +4,9 @@ import logging
 import os
 from time import monotonic
 
+from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
 from langchain.agents import create_agent
 from langchain_core.tools import tool
 from pydantic import BaseModel, StringConstraints
@@ -49,6 +51,11 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Day 16 Chatbot", version="1.0.0", lifespan=lifespan)
+
+
+@app.get('/', include_in_schema=False)
+def homepage():
+    return FileResponse(Path(__file__).with_name('index.html'))
 
 
 class ChatRequest(BaseModel):
