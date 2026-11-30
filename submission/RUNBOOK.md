@@ -1,10 +1,10 @@
 # Tiếp tục Lab Day 16 trên AWS
 
-Repo cá nhân: https://github.com/xuannghia2/Day16-Track2-Assignment
+Repo cá nhân: https://github.com/xuannghia2/K5-Track2-DAY16-CanXuanNghia-2A202603805-CloudDeployment
 
 ## Đã thực hiện trên Windows
 
-- Checkout ở D:/VinAI/Day16-Track2-Assignment.
+- Checkout ở D:/VinAI/K5-Track2-DAY16-CanXuanNghia-2A202603805-CloudDeployment.
 - Dependency ứng dụng cài bằng uv sync --locked --python 3.12.
 - 11 kiểm thử local đạt; log tại submission/evidence/local-tests.txt.
 - Kiểm thử API dùng LLM giả lập, kiểm thử cleanup dùng AWS/GCP CLI giả lập. Chúng không tạo tài nguyên cloud và không chứng minh CP1–CP4.
