@@ -82,3 +82,9 @@ scripts/aws_remote_build.py chỉ đóng gói các file ứng dụng được ch
 Từ máy Windows đã chuẩn bị, scripts/run_cloud_lab.py chạy toàn bộ deploy → verify → logs → destroy, lưu bằng chứng riêng và chỉ báo thành công nếu có request_id khớp cùng cleanup_ok. Script này đang gắn với profile day16-lab, Region ap-southeast-2 và LAB_NAME day16-nghiacx-cli; đọc cấu hình trước khi dùng trên tài khoản khác. Các adapter Git Bash riêng của máy nằm ở .local-tools/ và không được commit.
 
 Đặt AWS_VERIFY_MODE=codebuild để chạy app/smoke.py từ máy kiểm chứng AWS thay vì mạng máy cá nhân. Job kiểm chứng chỉ nhận smoke.py và URL dịch vụ, không nhận API key. Một rule TCP 8080 cho IPv4 /32 của job được thêm với mô tả day16-remote-test; job và helper đều thu hồi rule sau kiểm tra. Role kiểm chứng chỉ có quyền ingress trên đúng security group của lab. Log gốc được lưu riêng trước khi tài nguyên job bị xóa.
+
+## Chatbot thật trên máy cá nhân
+
+Chạy `app/.venv/Scripts/python.exe scripts/serve_local.py`, hoặc chọn task VS Code **Day16: Chat with real Gemini**. Launcher đọc provider/model/key từ `.env` đã được gitignore và chạy server tại http://127.0.0.1:8080/. `/version` hiển thị `version=local-live` và provider thực tế. Không chạy đồng thời hai server trên cổng 8080.
+
+`scripts/serve_local_demo.py` chỉ là demo offline trả lời theo mẫu; không dùng chế độ đó để hỏi kiến thức chung. Giao diện của server thật hiển thị **Đã kết nối**, thay vì **Demo cục bộ**.
