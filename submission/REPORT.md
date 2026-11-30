@@ -4,7 +4,7 @@
 
 | Trường | Giá trị |
 | --- | --- |
-| Repo cá nhân | https://github.com/xuannghia2/K5-Track2-DAY16-CanXuanNghia-2A202603805-CloudDeployment |
+| Repo cá nhân | https://github.com/xuannghia2/K5-L3-Track2-DAY16-CanXuanNghia-2A202603805-CloudDeployment4AI |
 | Ngày thực hiện | 30/11/2026, giờ Việt Nam (UTC+7) |
 | Cloud và cách triển khai | AWS CLI + CloudFormation, ECS Fargate |
 | Tên lab | `day16-nghiacx-cli` |
