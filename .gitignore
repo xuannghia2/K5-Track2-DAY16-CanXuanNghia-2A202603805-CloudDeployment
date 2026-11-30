@@ -23,3 +23,7 @@ terraform.rc
 # Python local artifacts
 .venv/
 __pycache__/
+
+# Local tooling and private cloud run logs
+.local-tools/
+.evidence-private/

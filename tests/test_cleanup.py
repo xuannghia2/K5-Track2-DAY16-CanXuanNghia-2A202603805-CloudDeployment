@@ -58,7 +58,7 @@ class CleanupTests(unittest.TestCase):
             shutil.copy2(ROOT / filename, self.root / filename)
         for tool in ("aws", "gcloud"):
             mock = self.root / "bin" / tool
-            mock.write_text(MOCK)
+            mock.write_text(MOCK, newline="\n")
             mock.chmod(0o755)
         self.log = self.root / "calls"
 
@@ -83,7 +83,7 @@ class CleanupTests(unittest.TestCase):
         scope = f"{AWS_ACCOUNT}/us-east-1" if cloud == "aws" else f"{PROJECT}/us-central1"
         receipt = self.root / cloud / ".states/cli" / scope / f"{LAB}.owner"
         receipt.parent.mkdir(parents=True)
-        receipt.write_text(f"{OWNER}\n")
+        receipt.write_text(f"{OWNER}\n", newline="\n")
         if cloud == "gcp":
             receipt.with_suffix(".owner.secret").touch()
 
